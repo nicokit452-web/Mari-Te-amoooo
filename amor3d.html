@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mari & Niko</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: radial-gradient(circle, #ffdde1 0%, #ee9ca7 100%); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        
+        /* Pantalla de inicio ultra limpia */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #ffdde1 0%, #ee9ca7 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10; transition: opacity 1s; cursor: pointer;
+        }
+        #start-screen h1 { 
+            color: #d81b60; font-size: 4rem; margin: 0;
+            text-shadow: 2px 2px 10px rgba(255, 255, 255, 0.8);
+        }
+        .pulse-heart {
+            font-size: 3rem; margin-top: 20px; animation: heartbeat 1.5s infinite;
+        }
+        @keyframes heartbeat {
+            0% { transform: scale(1); }
+            10% { transform: scale(1.2); }
+            20% { transform: scale(1); }
+            30% { transform: scale(1.2); }
+            40% { transform: scale(1); }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1>Mari & Niko</h1>
+        <div class="pulse-heart">💗</div>
+        <p style="color: #d81b60; font-weight: bold; margin-top: 20px;">(Haz clic para encender la magia y la música)</p>
+    </div>
+
+    <div id="canvas-container"></div>
+    
+    <audio id="bg-music" loop>
+        <source src="cancion.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // --- SETUP THREE.JS ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 4, 20);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.1;
+
+        // --- ILUMINACIÓN ---
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffaacc, 0.4);
+        scene.add(hemiLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 15, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // --- MATERIAL DE JUGUETE ---
+        const getToyMaterial = (colorCode) => {
+            return new THREE.MeshStandardMaterial({ color: colorCode, roughness: 0.3, metalness: 0.1 });
+        };
+
+        // --- ARREGLO DE OBJETOS INTERACTIVOS ---
+        const interactables = [];
+
+        // --- 1. TEXTO FLOTANTE ---
+        function createText() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800; canvas.height = 200;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold 100px "Segoe UI", sans-serif';
+            ctx.fillStyle = '#d81b60'; 
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(255,255,255,0.8)';
+            ctx.shadowBlur = 10;
+            ctx.fillText("Mari & Niko", 400, 130);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(16, 4, 1);
+            return sprite;
+        }
+        const textSprite = createText();
+        textSprite.position.set(0, 9, -2);
+        scene.add(textSprite);
+
+        // --- 2. CORAZÓN CENTRAL ---
+        const heartShape = new THREE.Shape();
+        const x = 0, y = 0;
+        heartShape.moveTo( x + 5, y + 5 );
+        heartShape.bezierCurveTo( x + 5, y + 5, x + 4, y, x, y );
+        heartShape.bezierCurveTo( x - 6, y, x - 6, y + 7,x - 6, y + 7 );
+        heartShape.bezierCurveTo( x - 6, y + 11, x - 3, y + 15.4, x + 5, y + 19 );
+        heartShape.bezierCurveTo( x + 12, y + 15.4, x + 16, y + 11, x + 16, y + 7 );
+        heartShape.bezierCurveTo( x + 16, y + 7, x + 16, y, x + 10, y );
+        heartShape.bezierCurveTo( x + 7, y, x + 5, y + 5, x + 5, y + 5 );
+
+        const extrudeSettings = { depth: 1.5, bevelEnabled: true, bevelSegments: 4, steps: 2, bevelSize: 1, bevelThickness: 1 };
+        const heartGeometry = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+        const heartMesh = new THREE.Mesh(heartGeometry, getToyMaterial(0xff3366));
+        
+        heartGeometry.computeBoundingBox();
+        const offset = -0.5 * (heartGeometry.boundingBox.max.x - heartGeometry.boundingBox.min.x);
+        heartMesh.position.set(offset + 2.5, 2, 0); 
+        heartMesh.rotation.x = Math.PI; 
+        heartMesh.scale.set(0.18, 0.18, 0.18);
+        heartMesh.castShadow = true;
+        scene.add(heartMesh);
+        interactables.push(heartMesh);
+
+        // --- FUNCIONES PARA CREAR TEXTURAS DE BARRIGA (CANVAS) ---
+        function createRainbowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,256,256); // Fondo blanco
+            ctx.lineWidth = 14;
+            const colors = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#0000FF', '#8B00FF'];
+            for(let i=0; i<colors.length; i++) {
+                ctx.strokeStyle = colors[i];
+                ctx.beginPath();
+                ctx.arc(128, 190, 100 - i*14, Math.PI, 0);
+                ctx.stroke();
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createCloudTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,256,256); // Fondo blanco
+            // Nube azul
+            ctx.fillStyle = '#5bc0de'; 
+            ctx.beginPath();
+            ctx.arc(90, 140, 35, 0, Math.PI*2);
+            ctx.arc(128, 105, 50, 0, Math.PI*2);
+            ctx.arc(170, 140, 35, 0, Math.PI*2);
+            ctx.arc(128, 160, 45, 0, Math.PI*2);
+            ctx.fill();
+            // Gotas de lluvia (corazones o puntos)
+            ctx.fillStyle = '#0000ff';
+            ctx.beginPath(); ctx.arc(100, 200, 6, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(130, 215, 6, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(160, 200, 6, 0, Math.PI*2); ctx.fill();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- FUNCIÓN MAESTRA PARA CREAR UN OSITO ---
+        function createCareBear(colorHex, bellyTexture, noseColorHex) {
+            const bear = new THREE.Group();
+            const bearMat = getToyMaterial(colorHex);
+            const whiteMat = getToyMaterial(0xffffff);
+
+            // Cabeza
+            const headGeo = new THREE.SphereGeometry(1.2, 32, 32);
+            const head = new THREE.Mesh(headGeo, bearMat);
+            head.position.set(0, 2.8, 0); head.castShadow = true;
+            bear.add(head);
+
+            // Orejas
+            const earGeo = new THREE.SphereGeometry(0.35, 16, 16);
+            const earL = new THREE.Mesh(earGeo, bearMat); earL.position.set(-0.9, 3.6, -0.2);
+            const earR = new THREE.Mesh(earGeo, bearMat); earR.position.set(0.9, 3.6, -0.2);
+            bear.add(earL, earR);
+
+            // Copete (mechón de pelo)
+            const tuftGeo = new THREE.SphereGeometry(0.15, 16, 16);
+            const tuft = new THREE.Mesh(tuftGeo, bearMat);
+            tuft.position.set(0, 4.0, 0.2);
+            bear.add(tuft);
+
+            // Hocico
+            const snoutGeo = new THREE.SphereGeometry(0.5, 16, 16);
+            const snout = new THREE.Mesh(snoutGeo, whiteMat);
+            snout.position.set(0, 2.5, 1.0); snout.scale.set(1.2, 0.8, 0.8);
+            bear.add(snout);
+
+            // Nariz
+            const noseGeo = new THREE.SphereGeometry(0.12, 16, 16);
+            const nose = new THREE.Mesh(noseGeo, getToyMaterial(noseColorHex));
+            nose.position.set(0, 2.65, 1.4);
+            bear.add(nose);
+
+            // Ojos
+            const eyeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const eyeMat = getToyMaterial(0x111111);
+            const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.35, 3.0, 1.05);
+            const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.35, 3.0, 1.05);
+            bear.add(eyeL, eyeR);
+
+            // Cuerpo
+            const bodyGeo = new THREE.SphereGeometry(1.4, 32, 32);
+            const body = new THREE.Mesh(bodyGeo, bearMat);
+            body.position.set(0, 1.2, 0); body.scale.set(1, 1.1, 0.9); body.castShadow = true;
+            bear.add(body);
+
+            // Barriga / Emblema
+            const bellyGeo = new THREE.CylinderGeometry(0.8, 0.8, 0.1, 32);
+            const sideMat = whiteMat;
+            const topMat = new THREE.MeshStandardMaterial({ map: bellyTexture, roughness: 0.5 });
+            const bottomMat = whiteMat;
+            const belly = new THREE.Mesh(bellyGeo, [sideMat, topMat, bottomMat]);
+            belly.position.set(0, 1.2, 1.25);
+            belly.rotation.x = Math.PI / 2; // Apuntar la textura hacia adelante
+            bear.add(belly);
+
+            // Brazos
+            const limbGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            const armL = new THREE.Mesh(limbGeo, bearMat); armL.position.set(-1.4, 1.6, 0.2); armL.scale.set(1, 1.5, 1); armL.rotation.z = Math.PI / 8;
+            const armR = new THREE.Mesh(limbGeo, bearMat); armR.position.set(1.4, 1.6, 0.2); armR.scale.set(1, 1.5, 1); armR.rotation.z = -Math.PI / 8;
+            bear.add(armL, armR);
+
+            // Piernas
+            const legL = new THREE.Mesh(limbGeo, bearMat); legL.position.set(-0.7, 0.3, 0.6); legL.scale.set(1, 1.3, 1.2);
+            const legR = new THREE.Mesh(limbGeo, bearMat); legR.position.set(0.7, 0.3, 0.6); legR.scale.set(1, 1.3, 1.2);
+            bear.add(legL, legR);
+
+            // Añadir las partes principales al array de interactuables para los clics
+            interactables.push(head, body, belly);
+            
+            return bear;
+        }
+
+        // --- 3. OSITO ROSA (ARCOÍRIS) ---
+        const pinkBear = createCareBear(0xff88cc, createRainbowTexture(), 0xd81b60);
+        pinkBear.position.set(5.5, 0, 2);
+        pinkBear.rotation.y = -Math.PI / 6;
+        scene.add(pinkBear);
+
+        // --- 4. OSITO AZUL (NUBE) ---
+        const blueBear = createCareBear(0x66b2ff, createCloudTexture(), 0x0044cc);
+        blueBear.position.set(-5.5, 0, 2);
+        blueBear.rotation.y = Math.PI / 6;
+        scene.add(blueBear);
+
+        // --- 5. PARTÍCULAS ---
+        const pGeo = new THREE.BufferGeometry();
+        const pCount = 300;
+        const pArray = new Float32Array(pCount * 3);
+        for(let i=0; i < pCount * 3; i++) { pArray[i] = (Math.random() - 0.5) * 40; }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pArray, 3));
+        const pMat = new THREE.PointsMaterial({ size: 0.15, color: 0xffffff, transparent: true, opacity: 0.6 });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        // --- INTERACTIVIDAD 3D ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('click', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(interactables);
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                
+                // Si es el corazón
+                if (obj === heartMesh) {
+                    heartMesh.scale.set(0.25, 0.25, 0.25);
+                    setTimeout(() => heartMesh.scale.set(0.18, 0.18, 0.18), 150);
+                } 
+                // Si es alguno de los osos
+                else {
+                    let root = obj;
+                    while(root.parent && root.parent.type !== 'Scene') {
+                        root = root.parent;
+                    }
+                    // Hacerlos saltar y dar una vuelta
+                    root.position.y += 3;
+                    root.rotation.y += Math.PI * 2;
+                }
+            }
+        });
+
+        // --- ANIMACIÓN ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Animación del corazón
+            const scale = 0.18 + Math.sin(t * 4) * 0.01;
+            heartMesh.scale.set(scale, scale, scale);
+            heartMesh.position.y = 5 + Math.sin(t * 2) * 0.3;
+            heartMesh.rotation.y = Math.sin(t) * 0.3;
+
+            // Animación del texto
+            textSprite.position.y = 9 + Math.sin(t * 1.5) * 0.2;
+
+            // Gravedad suave para los ositos (si saltan al hacerles clic)
+            if(pinkBear.position.y > 0) pinkBear.position.y -= 0.08;
+            if(blueBear.position.y > 0) blueBear.position.y -= 0.08;
+
+            // Animación del fondo (partículas)
+            particles.rotation.y = t * 0.03;
+            particles.position.y = Math.sin(t * 0.5) * 2;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- INICIAR MÚSICA Y 3D AL HACER CLIC ---
+        document.getElementById('start-screen').addEventListener('click', () => {
+            // Ocultar pantalla
+            document.getElementById('start-screen').style.opacity = '0';
+            setTimeout(() => document.getElementById('start-screen').style.display = 'none', 1000);
+            
+            // Reproducir Audio Local
+            const audio = document.getElementById('bg-music');
+            audio.play().catch(error => {
+                console.log("No se pudo reproducir el audio: ", error);
+            });
+            
+            // Iniciar animación 3D
+            animate();
+        });
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
